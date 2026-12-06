@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Satu Rasa Grup · Pesan</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="hero"><img src="logo.svg" alt="Satu Rasa Grup"><p class="k">Pilih usaha, pilih menu, kirim pesanan.</p></div>
+<main id="v"></main>
+<div class="bar" id="bar"></div>
+<script src="config.js"></script>
+<script>
+let M=[],S={b:null,s:'home'},C={},R=null,err='';
+const menuOf=()=>M.filter(x=>x.usaha==S.b.n);
+const tot=()=>menuOf().reduce((s,x)=>s+(C[x.id]||0)*x.harga,0);
+const cnt=()=>Object.values(C).reduce((a,b)=>a+b,0);
+function pick(id){S.b=BIZ.find(b=>b.id==id);C={};S.s='menu';go()}
+function ch(id,d){C[id]=Math.max(0,(C[id]||0)+d);go()}
+function go(){
+ const v=$('#v'),bar=$('#bar'),st=document.documentElement.style,b=S.b||BIZ[0];
+ bar.style.display='none';
+ st.setProperty('--c',S.s=='home'?'#7d0a06':b.c);st.setProperty('--d',b.d);
+ if(!API){v.innerHTML='<div class="card">Alamat API belum diisi di config.js.</div>';return}
+ if(S.s=='home'){
+  v.innerHTML='<h2>Mau pesan dari mana?</h2>'+(err?`<div class="card neg">${err}</div>`:'')+BIZ.map(x=>{const n=M.filter(m=>m.usaha==x.n).length;return `<button class="biz" style="--bc:${x.c}" ${n?`onclick="pick('${x.id}')"`:'disabled'}><img src="${x.img}" alt=""><span><b>${esc(x.n)}</b><span class="k">${n?n+' menu':'Menu segera hadir'}</span></span></button>`}).join('');
+ }else if(S.s=='menu'){
+  const L=menuOf();
+  v.innerHTML=`<button class="btn o" style="margin:0 0 12px" onclick="S.s='home';C={};go()">← Ganti usaha</button><h2>${esc(S.b.n)}</h2>`+L.map(x=>`<div class="card"><div class="li" style="border:0;padding:0"><span><b>${esc(x.nama)}</b><small>${rp(x.harga)}</small></span><div class="st"><button onclick="ch('${x.id}',-1)">−</button><b>${C[x.id]||0}</b><button class="p" onclick="ch('${x.id}',1)">+</button></div></div></div>`).join('');
+  if(cnt()){bar.style.display='block';bar.innerHTML=`<button class="btn w" onclick="S.s='cek';go()">Pesan ${cnt()} item · ${rp(tot())}</button>`}
+ }else if(S.s=='cek'){
+  v.innerHTML=`<button class="btn o" style="margin:0 0 12px" onclick="S.s='menu';go()">← Kembali ke menu</button>
+  <div class="card"><h2>Pesanan Anda</h2>${menuOf().filter(x=>C[x.id]).map(x=>`<div class="li"><span>${C[x.id]}× ${esc(x.nama)}</span><b>${rp(C[x.id]*x.harga)}</b></div>`).join('')}<div class="li" style="border:0"><b>Total</b><b>${rp(tot())}</b></div></div>
+  <div class="card"><label style="margin-top:0">Nama</label><input id="nm" autocomplete="name"><label>Nomor WhatsApp</label><input id="hp" type="tel" inputmode="tel" autocomplete="tel"><label>Catatan (opsional)</label><input id="ct" placeholder="mis. kurang manis, ambil jam 5"></div>
+  <p class="k" style="margin-bottom:4px">Penjual akan menghubungi Anda lewat WhatsApp untuk konfirmasi.</p>
+  <button id="sb" class="btn w" onclick="kirim()">Kirim pesanan</button>`;
+ }else{
+  v.innerHTML=`<div class="card" style="text-align:center"><div style="font-size:44px">✅</div><h2>Pesanan terkirim</h2><p class="k">Nomor pesanan ${esc(R.id)}</p><p style="margin:10px 0">${esc(R.pesanan)}<br><b>${rp(R.total)}</b></p>${WA?`<a class="btn" href="https://wa.me/${WA}?text=${encodeURIComponent('Halo, saya baru pesan '+R.pesanan+' (No. '+R.id+')')}">Chat via WhatsApp</a>`:''}<button class="btn o w" onclick="S.s='home';go()">Pesan lagi</button></div>`;
+ }
+}
+async function kirim(){
+ const nama=$('#nm').value.trim(),hp=$('#hp').value.trim();
+ if(!nama||hp.replace(/\D/g,'').length<8)return toast('Isi nama dan nomor WhatsApp');
+ const b=$('#sb');b.disabled=true;b.textContent='Mengirim…';
+ try{
+  const j=await api({a:'order',usaha:S.b.n,nama,hp,catatan:$('#ct').value,items:Object.entries(C).filter(x=>x[1]>0).map(x=>({id:x[0],q:x[1]}))});
+  if(!j.ok)throw 0;R=j;C={};S.s='ok';go();
+ }catch(e){b.disabled=false;b.textContent='Kirim pesanan';toast('Gagal mengirim, coba lagi')}
+}
+(async()=>{if(API){try{const j=await api({a:'menu'},1);M=Array.isArray(j)?j:[]}catch(e){err='Menu belum bisa dimuat. Coba muat ulang halaman.'}}go()})();
+</script>
+</body>
+</html>
